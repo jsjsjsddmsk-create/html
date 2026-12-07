@@ -1,27 +1,18 @@
 {
-  "name": "marawan-dump",
-  "version": "7.0.0",
-  "private": true,
-  "description": "MARAWAN APP V7 - browser-assisted public website snapshot and static source analysis",
+  "name": "lrz-panel",
+  "version": "1.0.0",
+  "description": "LRZ Panel — Discord tools backend",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js",
-    "check:server": "node --check server.js",
-    "check:ui": "node scripts/check-ui.js",
-    "test": "npm run check && npm run check:ui",
-    "install:browser": "playwright install chromium"
+    "dev": "node --watch server.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=18.0.0"
   },
   "dependencies": {
-    "acorn": "^8.15.0",
-    "cheerio": "^1.1.2",
-    "jszip": "^3.10.1",
-    "luaparse": "^0.3.1",
-    "postcss": "^8.5.6",
-    "prettier": "^3.6.2",
-    "playwright": "1.56.1"
+    "express": "^4.19.2",
+    "cors": "^2.8.5",
+    "multer": "^1.4.5-lts.1"
   }
 }
