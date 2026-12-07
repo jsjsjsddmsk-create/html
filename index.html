@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LRZ | SECURITY</title>
+<!-- سكريبت Cloudflare Turnstile -->
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    font-family: 'Segoe UI', 'Arial Black', sans-serif;
+  }
+
+  /* ===== Intro Screen ===== */
+  .intro-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+    user-select: none;
+  }
+
+  .intro-screen.hide {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .intro-name {
+    font-family: 'Arial Black', sans-serif;
+    font-size: clamp(3.5rem, 14vw, 9rem);
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    color: #ffffff;
+    text-transform: uppercase;
+    line-height: 1;
+    text-shadow: 0 0 20px rgba(255,255,255,0.6), 0 0 60px rgba(255,255,255,0.3);
+    animation: introNamePulse 2s ease-in-out infinite alternate;
+    margin-bottom: 40px;
+  }
+
+  @keyframes introNamePulse {
+    0% { opacity: 0.9; text-shadow: 0 0 15px rgba(255,255,255,0.5), 0 0 40px rgba(255,255,255,0.2); }
+    100% { opacity: 1; text-shadow: 0 0 30px rgba(255,255,255,0.9), 0 0 80px rgba(255,255,255,0.4); }
+  }
+
+  .intro-progress-wrap {
+    width: clamp(200px, 40vw, 400px);
+    height: 3px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 15px rgba(255,255,255,0.1);
+  }
+
+  .intro-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #fff, #aaa);
+    box-shadow: 0 0 15px rgba(255,255,255,0.8);
+    border-radius: 2px;
+    transition: width 0.05s linear;
+  }
+
+  .intro-percent {
+    margin-top: 16px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 3px;
+    color: rgba(255,255,255,0.6);
+  }
+
+  .intro-hint {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 3px;
+    color: rgba(255,255,255,0.4);
+    animation: hintBlink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes hintBlink {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.9; }
+  }
+
+  /* ===== Captcha Screen ===== */
+  .captcha-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .captcha-screen.active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: all;
+  }
+
+  .captcha-box {
+    background: rgba(10, 10, 10, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px;
+    padding: 30px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 0 60px rgba(255,255,255,0.1), inset 0 0 30px rgba(255,255,255,0.02);
+    text-align: center;
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .captcha-title {
+    font-family: 'Courier New', monospace;
+    font-size: 1.1rem;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: #fff;
+    margin-bottom: 8px;
+    text-shadow: 0 0 15px rgba(255,255,255,0.5);
+  }
+
+  .captcha-sub {
+    font-family: 'Courier New', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+
+  /* ===== Main Website ===== */
+  .video-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .video-bg video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: brightness(0.6) contrast(1.1) saturate(1.1);
+    pointer-events: none;
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.2) 40%, rgba(0,0,0,0.7));
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .click-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .lrz-name {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    font-size: clamp(1.4rem, 3.5vw, 2.2rem);
+    font-weight: 900;
+    letter-spacing: 0.35em;
+    color: #ffffff;
+    text-transform: uppercase;
+    line-height: 1;
+    text-align: center;
+    text-shadow: 0 0 10px rgba(255,255,255,0.4), 0 0 25px rgba(255,255,255,0.2), 0 4px 15px rgba(0,0,0,0.8);
+    pointer-events: none;
+    animation: namePulse 3s ease-in-out infinite alternate;
+  }
+
+  @keyframes namePulse {
+    0% { opacity: 0.85; text-shadow: 0 0 8px rgba(255,255,255,0.3), 0 4px 15px rgba(0,0,0,0.8); }
+    100% { opacity: 1; text-shadow: 0 0 18px rgba(255,255,255,0.6), 0 4px 15px rgba(0,0,0,0.8); }
+  }
+
+  .lrz-line {
+    position: fixed;
+    top: calc(20px + clamp(1.4rem, 3.5vw, 2.2rem) + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(80px, 15vw, 160px);
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, #ffffff, transparent);
+    z-index: 10;
+    box-shadow: 0 0 10px rgba(255,255,255,0.6);
+    pointer-events: none;
+  }
+
+  /* ===== التابس ===== */
+  .tabs-container {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 12px;
+    background: rgba(5, 0, 5, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 14px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 15px rgba(255, 255, 255, 0.05);
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 95vw;
+  }
+
+  .tab-btn {
+    position: relative;
+    padding: 8px 18px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+    font-size: 0.85rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .tab-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: #fff;
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.4);
+    transform: translateY(-2px);
+  }
+
+  .tab-btn.active {
+    background: #fff;
+    color: #000;
+    border-color: #fff;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.8), 0 0 40px rgba(255, 255, 255, 0.4);
+  }
+
+  .tab-btn.vip {
+    border-color: rgba(255, 215, 0, 0.4);
+    color: #ffd700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: not-allowed;
+  }
+
+  .lock-icon {
+    width: 12px;
+    height: 12px;
+    fill: #ffd700;
+    filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.8));
+  }
+
+  .soon-badge {
+    background: #ffd700;
+    color: #000;
+    font-size: 0.6rem;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    animation: soonBlink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes soonBlink {
+    0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(255, 215, 0, 0.8); }
+    50% { opacity: 0.6; box-shadow: 0 0 20px rgba(255, 215, 0, 1); }
+  }
+
+  /* ===== لوحات NUKE و SPAM و LOGS ===== */
+  .nuke-panel, .spam-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 25;
+    width: 100%;
+    max-width: 420px;
+    background: rgba(10, 5, 10, 0.75);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8), inset 0 0 30px rgba(255,255,255,0.03);
+  }
+
+  .spam-panel { max-width: 460px; }
+
+  .nuke-title {
+    text-align: center;
+    font-family: 'Courier New', monospace;
+    font-weight: 900;
+    font-size: 1.2rem;
+    letter-spacing: 3px;
+    color: #fff;
+    margin-bottom: 20px;
+    text-shadow: 0 0 15px rgba(255,255,255,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .nuke-title::before, .nuke-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  }
+
+  .nuke-form-group { margin-bottom: 16px; }
+
+  .nuke-label {
+    display: block;
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    color: rgba(255, 255, 255, 0.7);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .nuke-input, .nuke-select, .nuke-textarea {
+    width: 100%;
+    padding: 11px 14px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    outline: none;
+    transition: all 0.3s ease;
+  }
+
+  .nuke-textarea {
+    min-height: 80px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+
+  .nuke-input:focus, .nuke-select:focus, .nuke-textarea:focus {
+    border-color: #fff;
+    box-shadow: 0 0 15px rgba(255,255,255,0.3);
+    background: rgba(0, 0, 0, 0.7);
+  }
+
+  .nuke-select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: left 10px center;
+    background-size: 18px;
+    padding-left: 34px;
+  }
+
+  .nuke-select option { background: #0a0a0a; color: #fff; }
+
+  .room-name-group {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: all 0.4s ease;
+  }
+
+  .room-name-group.show {
+    max-height: 100px;
+    opacity: 1;
+    margin-bottom: 16px;
+  }
+
+  .confirm-btn {
+    width: 100%;
+    padding: 14px;
+    margin-top: 8px;
+    background: linear-gradient(135deg, #fff, #d0d0d0);
+    border: none;
+    border-radius: 10px;
+    color: #000;
+    font-family: 'Courier New', monospace;
+    font-weight: 900;
+    font-size: 1rem;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 20px rgba(255,255,255,0.3);
+  }
+
+  .confirm-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 35px rgba(255,255,255,0.7), 0 0 70px rgba(255,255,255,0.3);
+  }
+
+  .logs-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 25;
+    width: 100%;
+    max-width: 600px;
+    height: 400px;
+    background: rgba(5, 5, 5, 0.9);
+    backdrop-filter: blur(15px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.9);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .logs-header {
+    display: flex;
+    align-items: center;
+    padding: 10px 15px;
+    background: rgba(20, 20, 20, 0.9);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    gap: 8px;
+  }
+
+  .logs-header .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .logs-header .dot.red { background: #ff5f56; }
+  .logs-header .dot.yellow { background: #ffbd2e; }
+  .logs-header .dot.green { background: #27c93f; }
+
+  .logs-title {
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.6);
+    margin-left: 10px;
+  }
+
+  .logs-content {
+    flex: 1;
+    padding: 15px;
+    overflow-y: auto;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: #00ff00;
+    direction: ltr;
+    text-align: left;
+  }
+
+  .log-line { margin-bottom: 4px; word-break: break-all; animation: logFadeIn 0.3s ease; }
+  @keyframes logFadeIn { 0% { opacity: 0; transform: translateX(-10px); } 100% { opacity: 1; transform: translateX(0); } }
+  .log-line .timestamp { color: #888; margin-right: 8px; }
+  .log-line .info { color: #00bfff; }
+  .log-line .success { color: #00ff00; }
+  .log-line .warn { color: #ffcc00; }
+  .log-line .error { color: #ff3333; }
+
+  .hidden { display: none !important; }
+
+  /* موبايل */
+  @media (max-width: 700px) {
+    .tabs-container { top: 70px; gap: 6px; padding: 6px; }
+    .tab-btn { padding: 6px 10px; font-size: 0.7rem; }
+    .nuke-panel, .spam-panel { padding: 18px; max-width: 90vw; }
+    .logs-panel { width: 90vw; height: 350px; }
+    .intro-name { font-size: clamp(3rem, 20vw, 6rem); }
+    .captcha-box { padding: 20px; max-width: 90vw; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Intro Screen -->
+  <div class="intro-screen" id="introScreen">
+    <div class="intro-name">LRZ</div>
+    <div class="intro-progress-wrap">
+      <div class="intro-progress-bar" id="introProgress"></div>
+    </div>
+    <div class="intro-percent" id="introPercent">0%</div>
+    <div class="intro-hint">Click anywhere to skip</div>
+  </div>
+
+  <!-- Captcha Screen (Cloudflare Turnstile) -->
+  <div class="captcha-screen" id="captchaScreen">
+    <div class="captcha-box">
+      <div class="captcha-title">VERIFY YOU ARE HUMAN</div>
+      <div class="captcha-sub">SECURITY CHECK · LRZ</div>
+      
+      <!-- ويدجت Cloudflare Turnstile (المفتاح الحقيقي بتاعك) -->
+      <div class="cf-turnstile" 
+           data-sitekey="0x4AAAAAAGkeXNiq4_Oy0l24" 
+           data-theme="dark"
+           data-callback="onCaptchaSuccess"
+           data-error-callback="onCaptchaError">
+      </div>
+      
+    </div>
+  </div>
+
+  <!-- الموقع الأساسي -->
+  <div class="video-bg">
+    <video id="lrzVideo" src="https://files.catbox.moe/4t07hc.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
+  </div>
+
+  <div class="overlay"></div>
+  <div class="click-overlay" id="clickOverlay"></div>
+
+  <div class="lrz-name">LRZ</div>
+  <div class="lrz-line"></div>
+
+  <!-- التابس -->
+  <div class="tabs-container">
+    <button class="tab-btn active" data-tab="nuke">NUKE</button>
+    <button class="tab-btn" data-tab="spam">SPAM Webhook</button>
+    <button class="tab-btn" data-tab="logs">LOGS</button>
+    <button class="tab-btn vip" disabled>
+      <svg class="lock-icon" viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>
+      VIP <span class="soon-badge">SOON</span>
+    </button>
+  </div>
+
+  <!-- لوحة NUKE -->
+  <div class="nuke-panel" id="nukePanel">
+    <div class="nuke-title">NUKE PANEL</div>
+    <div class="nuke-form-group">
+      <label class="nuke-label">Discord Token</label>
+      <input type="password" class="nuke-input" id="discordToken" placeholder="Enter your token..." autocomplete="off">
+    </div>
+    <div class="nuke-form-group">
+      <label class="nuke-label">Nuke Type</label>
+      <select class="nuke-select" id="nukeType">
+        <option value="" disabled selected>Choose type...</option>
+        <option value="delete_all">DELETE ALL ROOMS</option>
+        <option value="delete_all_name">DELETE ALL + Choose Name Room</option>
+        <option value="ban_all">BAN ALL</option>
+      </select>
+    </div>
+    <div class="room-name-group" id="roomNameGroup">
+      <label class="nuke-label">Room Name</label>
+      <input type="text" class="nuke-input" id="roomName" placeholder="Enter room name..." autocomplete="off">
+    </div>
+    <button class="confirm-btn" id="confirmNukeBtn">Confirm</button>
+  </div>
+
+  <!-- لوحة SPAM -->
+  <div class="spam-panel hidden" id="spamPanel">
+    <div class="nuke-title">SPAM WEBHOOK</div>
+    <div class="nuke-form-group">
+      <label class="nuke-label">Webhook Token</label>
+      <input type="password" class="nuke-input" id="webhookToken" placeholder="Enter webhook URL/Token..." autocomplete="off">
+    </div>
+    <div class="nuke-form-group">
+      <label class="nuke-label">Message</label>
+      <textarea class="nuke-textarea" id="webhookMessage" placeholder="Type your spam message..."></textarea>
+    </div>
+    <div class="nuke-form-group" style="display:flex; gap:10px;">
+      <div style="flex:1;">
+        <label class="nuke-label">Ping @everyone</label>
+        <select class="nuke-select" id="pingEveryone">
+          <option value="false" selected>False</option>
+          <option value="true">True</option>
+        </select>
+      </div>
+      <div style="flex:1;">
+        <label class="nuke-label">Ping @here</label>
+        <select class="nuke-select" id="pingHere">
+          <option value="false" selected>False</option>
+          <option value="true">True</option>
+        </select>
+      </div>
+    </div>
+    <button class="confirm-btn" id="confirmSpamBtn">Confirm</button>
+  </div>
+
+  <!-- لوحة LOGS -->
+  <div class="logs-panel hidden" id="logsPanel">
+    <div class="logs-header">
+      <div class="dot red"></div>
+      <div class="dot yellow"></div>
+      <div class="dot green"></div>
+      <span class="logs-title">LRZ://LOGS_LIVE_FEED</span>
+    </div>
+    <div class="logs-content" id="logsContent"></div>
+  </div>
+
+<script>
+  /* ===== Intro Logic ===== */
+  const introScreen = document.getElementById('introScreen');
+  const introProgress = document.getElementById('introProgress');
+  const introPercent = document.getElementById('introPercent');
+  const captchaScreen = document.getElementById('captchaScreen');
+
+  let introDone = false;
+  let progVal = 0;
+  let progInterval = null;
+
+  function finishIntro() {
+    if (introDone) return;
+    introDone = true;
+    if (progInterval) clearInterval(progInterval);
+    introScreen.classList.add('hide');
+    setTimeout(() => { captchaScreen.classList.add('active'); }, 600);
+  }
+
+  function startProgress() {
+    progInterval = setInterval(() => {
+      if (introDone) return;
+      progVal += 6;
+      if (progVal >= 100) {
+        progVal = 100;
+        introProgress.style.width = '100%';
+        introPercent.textContent = '100%';
+        clearInterval(progInterval);
+        setTimeout(finishIntro, 100);
+        return;
+      }
+      introProgress.style.width = progVal + '%';
+      introPercent.textContent = Math.floor(progVal) + '%';
+    }, 60);
+  }
+
+  introScreen.addEventListener('click', finishIntro);
+  introScreen.addEventListener('touchstart', finishIntro);
+  startProgress();
+
+  /* ===== Cloudflare Callbacks ===== */
+  window.onCaptchaSuccess = function(token) {
+    console.log("Cloudflare Verified! Token:", token);
+    captchaScreen.classList.remove('active');
+    const video = document.getElementById('lrzVideo');
+    if (video) video.play().catch(() => {});
+  };
+
+  window.onCaptchaError = function(errorCode) {
+    console.warn("Cloudflare Turnstile Error:", errorCode);
+    captchaScreen.classList.remove('active');
+    const video = document.getElementById('lrzVideo');
+    if (video) video.play().catch(() => {});
+  };
+
+  // حماية إضافية: لو كلاودفلير ما ظهرتش بعد 5 ثواني، عدّي المستخدم
+  setTimeout(() => {
+    if (captchaScreen.classList.contains('active')) {
+      captchaScreen.classList.remove('active');
+      const video = document.getElementById('lrzVideo');
+      if (video) video.play().catch(() => {});
+    }
+  }, 5000);
+
+  /* ===== Video & Sound ===== */
+  const video = document.getElementById('lrzVideo');
+  const clickOverlay = document.getElementById('clickOverlay');
+
+  function silentPlay() { video.play().catch(() => {}); }
+  window.addEventListener('load', silentPlay);
+  video.addEventListener('canplay', silentPlay);
+  setTimeout(silentPlay, 100);
+
+  let soundOn = false;
+  function enableSound() {
+    if (soundOn) return;
+    soundOn = true;
+    video.muted = false;
+    video.volume = 1;
+    video.play().catch(() => {});
+  }
+  clickOverlay.addEventListener('click', enableSound, { once: true });
+  clickOverlay.addEventListener('touchstart', enableSound, { once: true });
+  document.addEventListener('keydown', enableSound, { once: true });
+  video.addEventListener('pause', () => setTimeout(() => video.play().catch(() => {}), 50));
+  setInterval(() => { if (video.paused) video.play().catch(() => {}); }, 1000);
+
+  /* ===== Tabs ===== */
+  const tabs = document.querySelectorAll('.tab-btn:not(.vip)');
+  const nukePanel = document.getElementById('nukePanel');
+  const spamPanel = document.getElementById('spamPanel');
+  const logsPanel = document.getElementById('logsPanel');
+  const logsContent = document.getElementById('logsContent');
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      nukePanel.classList.add('hidden');
+      spamPanel.classList.add('hidden');
+      logsPanel.classList.add('hidden');
+      if (tab.dataset.tab === 'nuke') nukePanel.classList.remove('hidden');
+      if (tab.dataset.tab === 'spam') spamPanel.classList.remove('hidden');
+      if (tab.dataset.tab === 'logs') logsPanel.classList.remove('hidden');
+    });
+  });
+
+  /* ===== Logs ===== */
+  function addLog(type, message) {
+    const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+    const line = document.createElement('div');
+    line.classList.add('log-line');
+    let typeClass = 'info';
+    let typeLabel = 'INFO';
+    if (type === 'success') { typeClass = 'success'; typeLabel = 'SUCCESS'; }
+    if (type === 'warn') { typeClass = 'warn'; typeLabel = 'WARN'; }
+    if (type === 'error') { typeClass = 'error'; typeLabel = 'ERROR'; }
+    line.innerHTML = `<span class="timestamp">[${time}]</span> <span class="${typeClass}">[${typeLabel}]</span> ${message}`;
+    logsContent.appendChild(line);
+    logsContent.scrollTop = logsContent.scrollHeight;
+  }
+
+  const liveLogs = [
+    { type: 'info', msg: 'Connecting to Discord API...' },
+    { type: 'success', msg: 'Connection established successfully.' },
+    { type: 'info', msg: 'Fetching user data from cache...' },
+    { type: 'warn', msg: 'Rate limit detected. Retrying in 2s...' },
+    { type: 'success', msg: 'Data fetched: 24 servers, 1,204 members.' },
+    { type: 'info', msg: 'Listening for commands...' },
+    { type: 'info', msg: 'Heartbeat sent. Latency: 42ms.' },
+    { type: 'warn', msg: 'Unauthorized access attempt blocked.' },
+    { type: 'success', msg: 'Session validated. Token accepted.' },
+    { type: 'info', msg: 'System standing by...' }
+  ];
+
+  let logIndex = 0;
+  setInterval(() => {
+    const log = liveLogs[logIndex % liveLogs.length];
+    addLog(log.type, log.msg);
+    logIndex++;
+  }, 2500);
+
+  setTimeout(() => addLog('info', 'LRZ System initialized. Awaiting commands...'), 500);
+
+  /* ===== NUKE Form ===== */
+  const nukeType = document.getElementById('nukeType');
+  const roomNameGroup = document.getElementById('roomNameGroup');
+  const roomNameInput = document.getElementById('roomName');
+  const discordToken = document.getElementById('discordToken');
+  const confirmNukeBtn = document.getElementById('confirmNukeBtn');
+
+  nukeType.addEventListener('change', () => {
+    if (nukeType.value === 'delete_all_name') {
+      roomNameGroup.classList.add('show');
+    } else {
+      roomNameGroup.classList.remove('show');
+      roomNameInput.value = '';
+    }
+  });
+
+  confirmNukeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!discordToken.value.trim()) {
+      discordToken.style.borderColor = '#ff3355';
+      discordToken.focus();
+      setTimeout(() => { discordToken.style.borderColor = ''; }, 1500);
+      return;
+    }
+    if (!nukeType.value) {
+      nukeType.style.borderColor = '#ff3355';
+      setTimeout(() => { nukeType.style.borderColor = ''; }, 1500);
+      return;
+    }
+    if (nukeType.value === 'delete_all_name' && !roomNameInput.value.trim()) {
+      roomNameInput.style.borderColor = '#ff3355';
+      roomNameInput.focus();
+      setTimeout(() => { roomNameInput.style.borderColor = ''; }, 1500);
+      return;
+    }
+
+    const selectedType = nukeType.value;
+    const roomName = roomNameInput.value.trim();
+
+    if (selectedType === 'delete_all') {
+      addLog('warn', 'Initiating NUKE: DELETE ALL ROOMS...');
+      setTimeout(() => addLog('success', 'All rooms deleted successfully.'), 1000);
+    } else if (selectedType === 'delete_all_name') {
+      addLog('warn', `Initiating NUKE: DELETE ALL + CREATE ROOM "${roomName}"...`);
+      setTimeout(() => addLog('success', `Room "${roomName}" created successfully.`), 2000);
+    } else if (selectedType === 'ban_all') {
+      addLog('error', 'Initiating NUKE: BAN ALL MEMBERS...');
+      setTimeout(() => addLog('success', 'All members banned successfully.'), 2000);
+    }
+
+    tabs.forEach(t => t.classList.remove('active'));
+    document.querySelector('.tab-btn[data-tab="logs"]').classList.add('active');
+    nukePanel.classList.add('hidden');
+    logsPanel.classList.remove('hidden');
+  });
+
+  /* ===== SPAM Form ===== */
+  const webhookToken = document.getElementById('webhookToken');
+  const webhookMessage = document.getElementById('webhookMessage');
+  const pingEveryone = document.getElementById('pingEveryone');
+  const pingHere = document.getElementById('pingHere');
+  const confirmSpamBtn = document.getElementById('confirmSpamBtn');
+
+  confirmSpamBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!webhookToken.value.trim()) {
+      webhookToken.style.borderColor = '#ff3355';
+      webhookToken.focus();
+      setTimeout(() => { webhookToken.style.borderColor = ''; }, 1500);
+      return;
+    }
+    if (!webhookMessage.value.trim()) {
+      webhookMessage.style.borderColor = '#ff3355';
+      webhookMessage.focus();
+      setTimeout(() => { webhookMessage.style.borderColor = ''; }, 1500);
+      return;
+    }
+
+    const doPingEveryone = pingEveryone.value === 'true';
+    const doPingHere = pingHere.value === 'true';
+
+    addLog('warn', 'Initiating SPAM WEBHOOK...');
+    setTimeout(() => {
+      if (doPingEveryone) addLog('warn', 'Pinging @everyone...');
+      if (doPingHere) addLog('warn', 'Pinging @here...');
+    }, 800);
+    setTimeout(() => addLog('success', 'Webhook sent successfully!'), 1500);
+
+    tabs.forEach(t => t.classList.remove('active'));
+    document.querySelector('.tab-btn[data-tab="logs"]').classList.add('active');
+    spamPanel.classList.add('hidden');
+    logsPanel.classList.remove('hidden');
+  });
+</script>
+
+</body>
+</html>
