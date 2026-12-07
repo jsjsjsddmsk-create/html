@@ -1,5 +1,6 @@
 // server.js — Node 18+ (native fetch), Express 4.x
-// npm install && npm start
+// Struktur: server.js di root, index.html di ./public/
+// npm i express cors multer && node server.js
 
 const express = require('express');
 const cors = require('cors');
@@ -18,7 +19,14 @@ app.use(cors({
   methods: ['GET', 'POST', 'OPTIONS']
 }));
 app.use(express.json({ limit: '25mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+
+/* ---- STATIC + ROOT (harus sebelum route lain) ---- */
+const PUBLIC_DIR = path.join(__dirname, 'public');
+app.use(express.static(PUBLIC_DIR));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -451,7 +459,6 @@ async function actionVipNuke(payload, res) {
       }
 
       case 'bypass_nuke': {
-        // rename + avatar + desc + delete + create + spam, tanpa delay
         const body = {};
         if (serverDescription) body.description = serverDescription.slice(0, 300);
         if (avatarBase64) body.icon = avatarBase64;
@@ -574,7 +581,13 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, ts: Date.now(), uptime: process.uptime() });
 });
 
+/* 404 fallback — taruh PALING BAWAH */
+app.use((req, res) => {
+  res.status(404).send('Not found: ' + req.method + ' ' + req.path);
+});
+
 app.listen(PORT, () => {
   console.log(`[LRZ] server running on http://localhost:${PORT}`);
   console.log(`[LRZ] admin key: ${ADMIN_KEY}`);
+  console.log(`[LRZ] serving static from: ${PUBLIC_DIR}`);
 });
